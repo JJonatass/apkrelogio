@@ -48,7 +48,9 @@ class FallDetectionService : Service(), SensorEventListener {
     private lateinit var queue: EventQueue
     private lateinit var uploader: EventUploader
     private lateinit var sm: SensorManager
-    private lateinit var hr: HeartRateReader
+    // Só existe no relógio: o Health Services exige Android 11+ e não mede pulso no celular.
+    private val isWatch by lazy { packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH) }
+    private val hr by lazy { HeartRateReader(this) }
     private val vibrator by lazy { getSystemService(Vibrator::class.java) }
 
     private val detector = FallDetector { details -> startCountdown(details) }
@@ -65,12 +67,11 @@ class FallDetectionService : Service(), SensorEventListener {
         store = DeviceStore(this)
         queue = EventQueue(store.queueStorage)
         uploader = EventUploader(store)
-        hr = HeartRateReader(this)
         createChannels()
         startForegroundCompat()
         sm = getSystemService(SensorManager::class.java)
         // Celular com a tela apagada: sem isto o sistema pode parar de entregar o acelerômetro.
-        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+        if (!isWatch) {
             wake = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cuidatech:queda").also { it.acquire() }
         }
@@ -131,7 +132,7 @@ class FallDetectionService : Service(), SensorEventListener {
             val signal = CompletableDeferred<Unit>().also { okSignal = it }
             val occurredAt = System.currentTimeMillis() // RN08: horário do relógio
             // Lê o pulso DURANTE a contagem, para o envio no fim ser imediato.
-            val bpmJob = async { runCatching { hr.readAverageBpm(8_000) }.getOrNull() }
+            val bpmJob = async { if (isWatch) runCatching { hr.readAverageBpm(8_000) }.getOrNull() else null }
             val nm = getSystemService(NotificationManager::class.java)
             nm.notify(NOTIF_CONFIRM, confirmationNotification())
             vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 400), 0))

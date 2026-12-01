@@ -23,9 +23,9 @@ void main() {
     expect(c.snapshot.paired, isTrue);
     await t.tap(find.text('Começar')); await t.pumpAndSettle();
     expect(find.text('Preciso de ajuda'), findsOneWidget);
-    p.simulateFall(seconds: 2); await t.pump();
+    p.simulateFall(seconds: 2); await t.pump(const Duration(milliseconds: 100));
     expect(find.text('Você está bem?'), findsOneWidget);
-    await t.pump(const Duration(seconds: 3)); await t.pump();
+    await t.pump(const Duration(seconds: 3));
     expect(p.sent, contains(WatchEventType.quedaPossivel));
   });
 
@@ -34,8 +34,9 @@ void main() {
     await t.enterText(find.byType(TextField), 'AB7K 9M2X Q4T3');
     await t.tap(find.text('Parear')); await t.pumpAndSettle();
     await t.tap(find.text('Começar')); await t.pumpAndSettle();
-    p.simulateFall(); await t.pump();
+    p.simulateFall(); await t.pump(const Duration(milliseconds: 100));
     await t.tap(find.text('Estou bem')); await t.pump();
+    await t.pump(const Duration(seconds: 31));
     expect(find.text('Cancelado'), findsOneWidget);
     expect(p.sent, isEmpty);
   });
