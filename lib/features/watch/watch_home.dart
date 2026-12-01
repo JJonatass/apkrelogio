@@ -40,7 +40,7 @@ class _UnpairedState extends State<_Unpaired> {
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(12),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Text('Digite o código do celular', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 14)),

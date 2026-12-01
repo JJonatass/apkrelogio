@@ -32,7 +32,7 @@ void main() {
     expect(find.textContaining('Caminhar 20 minutos'), findsOneWidget);
     await t.tap(find.byKey(const Key('fiz-r1')));
     await t.pumpAndSettle();
-    expect(find.textContaining('feito hoje'), findsOneWidget);
+    expect(find.textContaining('07:00 · feito hoje'), findsOneWidget);
     await t.pageBack();
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Início')));
