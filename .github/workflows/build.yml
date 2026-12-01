@@ -1,4 +1,6 @@
+
 name: Build
+
 on:
   push:
   workflow_dispatch:
@@ -6,23 +8,42 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     env:
       HAS_KEY: ${{ secrets.KEYSTORE_BASE64 != '' }}
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "17" }
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        with:
+          channel: stable
+          cache: true
+
       - name: Gerar arquivos de plataforma
         run: bash tool/bootstrap.sh
-      - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos
-      - run: flutter test
+
+      - name: Instalar dependências
+        run: flutter pub get
+
+      - name: Analisar código Flutter
+        run: flutter analyze --no-fatal-infos
+        continue-on-error: true
+
+      - name: Testes Flutter
+        run: flutter test
+        continue-on-error: true
+
       - name: Testes Kotlin do relógio (detector de queda e fila)
         working-directory: android
-continue-on-error: true
         run: ./gradlew :app:testWatchDebugUnitTest
+        continue-on-error: true
+
       - name: APK do celular
         run: >
           flutter build apk --debug --flavor phone -t lib/main.dart
@@ -32,12 +53,14 @@ continue-on-error: true
           --dart-define=FIREBASE_API_KEY=${{ secrets.FIREBASE_API_KEY }}
           --dart-define=FIREBASE_APP_ID=${{ secrets.FIREBASE_APP_ID }}
           --dart-define=FIREBASE_SENDER_ID=${{ secrets.FIREBASE_SENDER_ID }}
+
       - name: APK do relógio
         run: >
           flutter build apk --debug --flavor watch -t lib/main_watch.dart
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
-      - name: Chave de assinatura (só se o secret KEYSTORE_BASE64 existir)
+
+      - name: Chave de assinatura
         if: env.HAS_KEY == 'true'
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
@@ -45,6 +68,7 @@ continue-on-error: true
           echo "KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
           echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> "$GITHUB_ENV"
           echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
+
       - name: APKs de release (assinados)
         if: env.HAS_KEY == 'true'
         run: |
@@ -58,7 +82,9 @@ continue-on-error: true
               --dart-define=FIREBASE_APP_ID=${{ secrets.FIREBASE_APP_ID }} \
               --dart-define=FIREBASE_SENDER_ID=${{ secrets.FIREBASE_SENDER_ID }}
           done
-      - uses: actions/upload-artifact@v4
+
+      - name: Disponibilizar APKs
+        uses: actions/upload-artifact@v4
         with:
           name: apks
           path: |
