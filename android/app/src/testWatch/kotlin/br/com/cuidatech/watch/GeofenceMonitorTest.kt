@@ -5,7 +5,7 @@ import org.junit.Test
 
 class GeofenceMonitorTest {
     // Casa no Recife, raio de 300 m. 0,001° de latitude ~ 111 m.
-    private val home = Fence("g1", "Casa", -8.0476, -34.8770, 300)
+    private val home = Fence("g1", "Casa", -8.0476, -34.8770, 300, graceMin = 0)
     private val alerts = mutableListOf<Pair<Fence, Double>>()
     private fun monitor(cooldown: Long = 30 * 60_000L) = GeofenceMonitor(2, cooldown) { f, d -> alerts += f to d }.also { it.update(listOf(home)) }
     private val inside = -8.0476 to -34.8770
@@ -77,8 +77,35 @@ class GeofenceMonitorTest {
         assertTrue(alerts.isEmpty())
     }
 
+    @Test fun `so avisa depois do tempo configurado fora da area`() {
+        val slow = Fence("g2", "Praça", -8.0476, -34.8770, 300, graceMin = 10)
+        val m = GeofenceMonitor(2, 0) { f, d -> alerts += f to d }.also { it.update(listOf(slow)) }
+        m.onLocation(inside.first, inside.second, 20f, 0)
+        m.onLocation(far.first, far.second, 20f, 180_000)
+        m.onLocation(far.first, far.second, 20f, 360_000)
+        m.onLocation(far.first, far.second, 20f, 540_000)
+        assertTrue(alerts.isEmpty()) // 6 min fora: ainda dentro do prazo de 10 min
+        m.onLocation(far.first, far.second, 20f, 780_000) // 10 min depois da primeira leitura fora
+        assertEquals(1, alerts.size)
+    }
+
+    @Test fun `voltar para dentro zera o relogio do tempo fora`() {
+        val slow = Fence("g2", "Praça", -8.0476, -34.8770, 300, graceMin = 10)
+        val m = GeofenceMonitor(2, 0) { f, d -> alerts += f to d }.also { it.update(listOf(slow)) }
+        m.onLocation(inside.first, inside.second, 20f, 0)
+        m.onLocation(far.first, far.second, 20f, 180_000)
+        m.onLocation(far.first, far.second, 20f, 360_000)
+        m.onLocation(inside.first, inside.second, 20f, 540_000) // voltou
+        m.onLocation(far.first, far.second, 20f, 720_000)
+        m.onLocation(far.first, far.second, 20f, 900_000)
+        m.onLocation(far.first, far.second, 20f, 1_080_000) // só 6 min desde a nova saída
+        assertTrue(alerts.isEmpty())
+    }
+
     @Test fun `interpreta a resposta do servidor`() {
         val l = ConfigClient.parse("""{"geofences":[{"id":"a","name":"Casa","lat":-8.05,"lng":-34.88,"radius":300}]}""")
-        assertEquals(Fence("a", "Casa", -8.05, -34.88, 300), l[0])
+        assertEquals(Fence("a", "Casa", -8.05, -34.88, 300, 5), l[0]) // sem "grace": padrão de 5 min
+        val g = ConfigClient.parse("""{"geofences":[{"id":"a","name":"Casa","lat":-8.05,"lng":-34.88,"radius":300,"grace":20}]}""")
+        assertEquals(20, g[0].graceMin)
     }
 }

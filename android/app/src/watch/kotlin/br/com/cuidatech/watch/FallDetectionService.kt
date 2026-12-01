@@ -198,7 +198,7 @@ class FallDetectionService : Service(), SensorEventListener {
                             mergeAgenda(agenda)
                             geofences.update(list)
                             store.geofencesJson = org.json.JSONArray(list.map {
-                                JSONObject().put("id", it.id).put("name", it.name).put("lat", it.lat).put("lng", it.lng).put("radius", it.radiusM)
+                                JSONObject().put("id", it.id).put("name", it.name).put("lat", it.lat).put("lng", it.lng).put("radius", it.radiusM).put("grace", it.graceMin)
                             }).toString()
                         }
                     }

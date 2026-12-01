@@ -124,9 +124,10 @@ class Geofence {
   final String name;
   final double lat, lng;
   final int radius; // 50 a 5000 m
+  final int graceMin; // minutos fora da área antes de avisar (1 a 120)
   final bool active, agreed;
-  Geofence({this.id = '', required this.name, required this.lat, required this.lng, required this.radius, this.active = true, this.agreed = true});
-  Geofence copyWith({bool? active}) => Geofence(id: id, name: name, lat: lat, lng: lng, radius: radius, active: active ?? this.active, agreed: agreed);
+  Geofence({this.id = '', required this.name, required this.lat, required this.lng, required this.radius, this.graceMin = 5, this.active = true, this.agreed = true});
+  Geofence copyWith({bool? active}) => Geofence(id: id, name: name, lat: lat, lng: lng, radius: radius, graceMin: graceMin, active: active ?? this.active, agreed: agreed);
 }
 
 /// ADR-02 da doc: a UI só conhece esta interface; Mock e Supabase ficam atrás dela.
@@ -311,7 +312,7 @@ class MockCareRepository implements CareRepository {
   @override
   Future<void> saveGeofence(String elderId, Geofence g) async {
     final i = _fences.indexWhere((x) => x.id == g.id);
-    final n = Geofence(id: g.id.isEmpty ? 'g${_seq++}' : g.id, name: g.name, lat: g.lat, lng: g.lng, radius: g.radius, active: g.active, agreed: g.agreed);
+    final n = Geofence(id: g.id.isEmpty ? 'g${_seq++}' : g.id, name: g.name, lat: g.lat, lng: g.lng, radius: g.radius, graceMin: g.graceMin, active: g.active, agreed: g.agreed);
     i >= 0 ? _fences[i] = n : _fences.add(n);
   }
 
@@ -545,7 +546,7 @@ class SupabaseCareRepository implements CareRepository {
       for (final r in rows)
         Geofence(
           id: r['id'], name: r['name'], lat: (r['center_lat'] as num).toDouble(), lng: (r['center_lng'] as num).toDouble(),
-          radius: r['radius_m'], active: r['active'] == true, agreed: r['authorized_at'] != null,
+          radius: r['radius_m'], graceMin: (r['grace_min'] as num?)?.toInt() ?? 5, active: r['active'] == true, agreed: r['authorized_at'] != null,
         ),
     ];
   }
@@ -554,7 +555,7 @@ class SupabaseCareRepository implements CareRepository {
   Future<void> saveGeofence(String elderId, Geofence g) async {
     final row = {
       'elder_id': elderId, 'name': g.name.trim(), 'center_lat': g.lat, 'center_lng': g.lng,
-      'radius_m': g.radius, 'active': g.active,
+      'radius_m': g.radius, 'grace_min': g.graceMin, 'active': g.active,
       'authorized_at': g.agreed ? DateTime.now().toUtc().toIso8601String() : null,
     };
     if (g.id.isEmpty) {

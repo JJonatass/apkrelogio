@@ -33,7 +33,7 @@ object ConfigClient {
         val arr = JSONObject(text).getJSONArray("geofences")
         return (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
-            Fence(o.getString("id"), o.getString("name"), o.getDouble("lat"), o.getDouble("lng"), o.getInt("radius"))
+            Fence(o.getString("id"), o.getString("name"), o.getDouble("lat"), o.getDouble("lng"), o.getInt("radius"), o.optInt("grace", 5).coerceIn(1, 120))
         }
     }
 }

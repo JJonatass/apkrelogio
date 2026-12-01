@@ -62,7 +62,7 @@ void main() {
   testWidgets('áreas: lista, desliga e valida o cadastro', (t) async {
     await pumpApp(t, MockCareRepository());
     await openProfile(t, 'Áreas combinadas');
-    expect(find.textContaining('Raio de 300 m · ativa'), findsOneWidget);
+    expect(find.textContaining('Raio de 300 m · avisa após 5 min fora · ativa'), findsOneWidget);
     await t.tap(find.byKey(const Key('area-g1')));
     await t.pumpAndSettle();
     expect(find.textContaining('desligada'), findsOneWidget);
