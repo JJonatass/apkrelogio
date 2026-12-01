@@ -40,6 +40,7 @@ jobs:
           flutter --version
           java -version
           flutter doctor -v
+        continue-on-error: true
 
       - name: Gerar arquivos de plataforma
         run: bash tool/bootstrap.sh
@@ -62,6 +63,46 @@ jobs:
               }
           }
           EOF
+
+      - name: Corrigir recursos dos flavors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          arquivo = Path("android/app/build.gradle.kts")
+          codigo = arquivo.read_text()
+
+          if "resValues = false" in codigo:
+              codigo = codigo.replace(
+                  "resValues = false",
+                  "resValues = true"
+              )
+
+          if "resValues = true" not in codigo:
+              if "buildFeatures {" in codigo:
+                  codigo = codigo.replace(
+                      "buildFeatures {",
+                      "buildFeatures {\n        resValues = true",
+                      1
+                  )
+              elif "android {" in codigo:
+                  codigo = codigo.replace(
+                      "android {",
+                      "android {\n    buildFeatures {\n        resValues = true\n    }\n",
+                      1
+                  )
+              else:
+                  raise RuntimeError("Bloco android nao encontrado")
+
+          arquivo.write_text(codigo)
+          print("Recursos personalizados habilitados.")
+          PY
+
+      - name: Verificar configuração Gradle
+        run: |
+          cat android/gradle.properties
+          grep -n -E 'buildFeatures|resValues|compilerOptions|jvmTarget' \
+            android/app/build.gradle.kts
 
       - name: Instalar dependências
         run: flutter pub get
