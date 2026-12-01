@@ -15,10 +15,12 @@ data class Snap(
     val events: List<String> = emptyList(),
     val accel: Float = 0f,
     val gyro: Float = 0f,
+    val agenda: List<AgendaItem> = emptyList(),
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "paired" to paired, "elderName" to elderName, "tracking" to tracking, "phase" to phase,
         "secondsLeft" to secondsLeft, "queued" to queued, "lastDeliveredAt" to lastDeliveredAt,
+        "agenda" to agenda.map { mapOf("id" to it.id, "kind" to it.kind, "title" to it.title, "detail" to it.detail, "time" to it.timeText, "done" to it.done) },
         "events" to events, "accel" to accel.toDouble(), "gyro" to gyro.toDouble(),
     )
 }

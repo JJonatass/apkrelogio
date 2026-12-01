@@ -38,10 +38,21 @@ class DeviceStore(context: Context) {
         get() = prefs.getString("fences", null)
         set(v) = prefs.edit().putString("fences", v).apply()
 
+    var agendaJson: String?
+        get() = prefs.getString("agenda", null)
+        set(v) = prefs.edit().putString("agenda", v).apply()
+    /** Itens marcados como feitos neste aparelho hoje (vale até o servidor confirmar). */
+    var localDoneDay: String?
+        get() = prefs.getString("localDoneDay", null)
+        set(v) = prefs.edit().putString("localDoneDay", v).apply()
+    var localDoneIds: Set<String>
+        get() = prefs.getStringSet("localDoneIds", emptySet()) ?: emptySet()
+        set(v) = prefs.edit().putStringSet("localDoneIds", v).apply()
+
     val queueStorage = object : QueueStorage {
         override fun read() = prefs.getString("queue", null)
         override fun write(text: String) = prefs.edit().putString("queue", text).apply()
     }
 
-    fun clearPairing() = prefs.edit().remove("token").remove("elder").remove("fences").putBoolean("tracking", false).apply()
+    fun clearPairing() = prefs.edit().remove("token").remove("elder").remove("fences").remove("agenda").putBoolean("tracking", false).apply()
 }

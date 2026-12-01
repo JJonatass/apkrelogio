@@ -18,7 +18,10 @@ class EventUploader(private val store: DeviceStore) {
     fun send(e: QueuedEvent): SendResult {
         if (store.demo) { // demonstração: registra na tela em vez de enviar
             val hora = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(e.occurredAtMs))
-            val extra = e.details?.let { d -> if (d.has("gyroPeak")) " · giro %.1f rad/s".format(Locale.US, d.optDouble("gyroPeak")) else "" }.orEmpty()
+            val titulo = e.details?.optString("item_id")?.takeIf { it.isNotEmpty() }?.let { id ->
+                AgendaItem.parseStored(store.agendaJson ?: "[]").firstOrNull { it.id == id }?.title?.let { " · $it" }
+            }.orEmpty()
+            val extra = titulo + e.details?.let { d -> if (d.has("gyroPeak")) " · giro %.1f rad/s".format(Locale.US, d.optDouble("gyroPeak")) else "" }.orEmpty()
             WatchBridge.update { it.copy(events = (listOf("$hora · ${e.type}$extra") + it.events).take(20)) }
             return SendResult.OK
         }

@@ -56,6 +56,8 @@ class FallDetectionService : Service(), SensorEventListener {
     private val detector = FallDetector { details -> startCountdown(details) }
     private val geofences = GeofenceMonitor { fence, dist -> onLeftArea(fence, dist) }
     private var fenceJob: Job? = null
+    private var reminderJob: Job? = null
+    private val planner = ReminderPlanner()
     private var countdown: Job? = null
     private var drain: Job? = null
     private var wake: PowerManager.WakeLock? = null
@@ -79,10 +81,12 @@ class FallDetectionService : Service(), SensorEventListener {
         publish()
         kick()
         startFenceLoop()
+        startReminderLoop()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_OK) confirmOk()
+        if (intent?.action == ACTION_DONE) intent.getStringExtra(EXTRA_ID)?.let { markDone(it) }
         return START_STICKY
     }
     override fun onBind(intent: Intent?): IBinder? = null
@@ -190,7 +194,8 @@ class FallDetectionService : Service(), SensorEventListener {
                 if (store.deviceToken != null && store.tracking && !store.demo) {
                     if (now - lastFetch > 30 * 60_000L) {
                         lastFetch = now
-                        ConfigClient.fetchFences(store)?.let { list ->
+                        ConfigClient.fetchAll(store)?.let { (list, agenda) ->
+                            mergeAgenda(agenda)
                             geofences.update(list)
                             store.geofencesJson = org.json.JSONArray(list.map {
                                 JSONObject().put("id", it.id).put("name", it.name).put("lat", it.lat).put("lng", it.lng).put("radius", it.radiusM)
@@ -215,6 +220,89 @@ class FallDetectionService : Service(), SensorEventListener {
         val loc = LocationHelper.lastKnown(this)
         val d = JSONObject().put("area", f.name).put("distM", distM.toInt())
         enqueue(QueuedEvent(UUID.randomUUID().toString(), "foraArea", System.currentTimeMillis(), loc?.latitude, loc?.longitude, d))
+    }
+
+    // ---------------------------------------------------------------- agenda: lembretes e "Tomei"
+
+    private fun today() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
+    private fun currentAgenda(): List<AgendaItem> = AgendaItem.parseStored(store.agendaJson ?: "[]")
+
+    /** Junta a agenda do servidor com o que foi marcado aqui e ainda não chegou lá (evita lembrar de novo). */
+    private fun mergeAgenda(fromServer: List<AgendaItem>) {
+        val localDone = if (store.localDoneDay == today()) store.localDoneIds else emptySet()
+        val merged = fromServer.map { if (it.id in localDone) it.copy(done = true) else it }
+        store.agendaJson = AgendaItem.toStored(merged)
+        publish()
+    }
+
+    /** Dados de exemplo para o APK de teste (sem servidor): dois lembretes nos próximos minutos. */
+    private fun seedDemoAgenda() {
+        if (!store.demo || !store.agendaJson.isNullOrBlank()) return
+        val now = java.util.Calendar.getInstance()
+        val min = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
+        val items = listOf(
+            AgendaItem("demo-med-1", "med", "Losartana", "50 mg", (min + 1).coerceAtMost(1439), false),
+            AgendaItem("demo-med-2", "med", "Metformina", "850 mg", (min + 3).coerceAtMost(1439), false),
+            AgendaItem("demo-rot-1", "routine", "Caminhar 20 minutos", "", (min + 2).coerceAtMost(1439), false),
+        )
+        store.agendaJson = AgendaItem.toStored(items)
+    }
+
+    /** A cada 30 s confere a agenda e avisa o que está na hora. Só roda com a vigilância ligada. */
+    private fun startReminderLoop() {
+        reminderJob?.cancel()
+        reminderJob = scope.launch {
+            seedDemoAgenda()
+            publish()
+            while (true) {
+                if (store.deviceToken != null && store.tracking) {
+                    val cal = java.util.Calendar.getInstance()
+                    val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+                    val due = planner.due(currentAgenda(), nowMin, System.currentTimeMillis(), today())
+                    due.forEach { remind(it) }
+                }
+                delay(30_000L)
+            }
+        }
+    }
+
+    private fun remind(item: AgendaItem) {
+        val nm = getSystemService(NotificationManager::class.java)
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val done = PendingIntent.getService(
+            this, 100 + (item.id.hashCode() and 0xFFFF),
+            Intent(this, FallDetectionService::class.java).setAction(ACTION_DONE).putExtra(EXTRA_ID, item.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val titulo = if (item.kind == "med") "Hora do remédio" else "Hora da rotina"
+        val texto = listOf(item.title, item.detail).filter { it.isNotBlank() }.joinToString(" · ") + " · ${item.timeText}"
+        val n = NotificationCompat.Builder(this, CH_REMINDER)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(titulo).setContentText(texto)
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true).setContentIntent(open)
+            .addAction(0, if (item.kind == "med") "Tomei" else "Fiz", done)
+            .build()
+        nm.notify(NOTIF_REMINDER_BASE + (item.id.hashCode() and 0xFFFF), n)
+        vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 300, 200, 300), -1))
+    }
+
+    /** "Tomei"/"Fiz": marca aqui na hora e manda pela fila (funciona sem internet, sem duplicar). */
+    fun markDone(id: String) {
+        val items = currentAgenda()
+        val item = items.firstOrNull { it.id == id } ?: return
+        if (item.done) return
+        store.agendaJson = AgendaItem.toStored(items.map { if (it.id == id) it.copy(done = true) else it })
+        val day = today()
+        store.localDoneIds = (if (store.localDoneDay == day) store.localDoneIds else emptySet()) + id
+        store.localDoneDay = day
+        getSystemService(NotificationManager::class.java).cancel(NOTIF_REMINDER_BASE + (id.hashCode() and 0xFFFF))
+        enqueue(QueuedEvent(UUID.randomUUID().toString(), item.eventType, System.currentTimeMillis(),
+            details = JSONObject().put("item_id", id)))
     }
 
     // ---------------------------------------------------------------- fila e envio
@@ -244,7 +332,7 @@ class FallDetectionService : Service(), SensorEventListener {
     }
 
     private fun publish() = WatchBridge.update {
-        it.copy(paired = store.deviceToken != null, elderName = store.elderName, tracking = store.tracking, queued = queue.size())
+        it.copy(paired = store.deviceToken != null, elderName = store.elderName, tracking = store.tracking, queued = queue.size(), agenda = currentAgenda())
     }
 
     // ---------------------------------------------------------------- notificações
@@ -274,6 +362,7 @@ class FallDetectionService : Service(), SensorEventListener {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_MONITOR, "Vigilância de quedas", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_ALERT, "Você está bem?", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_REMINDER, "Lembretes de remédio e rotina", NotificationManager.IMPORTANCE_HIGH))
     }
 
     private fun startForegroundCompat() {
@@ -297,6 +386,10 @@ class FallDetectionService : Service(), SensorEventListener {
         private const val ACTION_OK = "br.com.cuidatech.watch.ACTION_OK"
         private const val CH_MONITOR = "monitor"
         private const val CH_ALERT = "confirmacao"
+        private const val CH_REMINDER = "lembrete"
+        const val ACTION_DONE = "br.com.cuidatech.watch.ACTION_DONE"
+        const val EXTRA_ID = "item_id"
+        private const val NOTIF_REMINDER_BASE = 1000
         private const val NOTIF_MONITOR = 1
         private const val NOTIF_CONFIRM = 2
         @Volatile var instance: FallDetectionService? = null

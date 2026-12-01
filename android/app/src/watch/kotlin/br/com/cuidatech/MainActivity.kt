@@ -1,12 +1,17 @@
 package br.com.cuidatech
 
+import br.com.cuidatech.watch.AgendaItem
 import br.com.cuidatech.watch.DeviceStore
 import br.com.cuidatech.watch.FallDetectionService
 import br.com.cuidatech.watch.PairingClient
 import br.com.cuidatech.watch.WatchBridge
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
@@ -110,6 +115,25 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "simulateFall" -> { FallDetectionService.instance?.simulateFall(); result.success(null) }
+                "stopTracking" -> { // vigilância em segundo plano: desligar de propósito
+                    store.tracking = false
+                    stopService(Intent(this, FallDetectionService::class.java))
+                    refresh(); result.success(null)
+                }
+                "markDone" -> {
+                    FallDetectionService.instance?.markDone(call.argument<String>("id").orEmpty())
+                    result.success(null)
+                }
+                "batteryOk" -> result.success(batteryOk())
+                "ignoreBattery" -> {
+                    // Pede ao sistema para não "dormir" o app (celular). Em alguns relógios a tela não existe: ignora.
+                    runCatching {
+                        if (!batteryOk()) startActivity(
+                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                        )
+                    }
+                    result.success(null)
+                }
                 "cancelCountdown" -> { FallDetectionService.instance?.confirmOk(); result.success(null) }
                 else -> result.notImplemented()
             }
@@ -123,8 +147,13 @@ class MainActivity : FlutterActivity() {
         })
     }
 
+    private fun batteryOk() = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+
     private fun refresh() = WatchBridge.update {
-        it.copy(paired = store.deviceToken != null, elderName = store.elderName, tracking = store.tracking)
+        it.copy(
+            paired = store.deviceToken != null, elderName = store.elderName, tracking = store.tracking,
+            agenda = AgendaItem.parseStored(store.agendaJson ?: "[]"),
+        )
     }
 
     override fun onDestroy() { scope.coroutineContext[Job]?.cancel(); super.onDestroy() }

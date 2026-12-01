@@ -6,6 +6,31 @@ enum WatchEventType { sos, perdido, estouBem, quedaPossivel, teste }
 
 enum Phase { idle, countdown, cancelled, sent }
 
+/// Remédio ("med") ou item da rotina ("routine") do dia, como o relógio mostra.
+class AgendaItem {
+  final String id, kind, title, detail, time; // time = "HH:MM"
+  final bool done;
+  const AgendaItem({required this.id, required this.kind, required this.title, this.detail = '', required this.time, this.done = false});
+
+  bool get isMed => kind == 'med';
+  int get minutes {
+    final p = time.split(':');
+    return int.parse(p[0]) * 60 + int.parse(p[1]);
+  }
+
+  /// Passou da janela de lembretes (90 min) sem ser feito: aparece como "atrasado".
+  bool isLate(DateTime now) => !done && now.hour * 60 + now.minute - minutes > 90;
+  bool isDue(DateTime now) => !done && !isLate(now) && now.hour * 60 + now.minute >= minutes;
+
+  AgendaItem copyWith({bool? done}) =>
+      AgendaItem(id: id, kind: kind, title: title, detail: detail, time: time, done: done ?? this.done);
+
+  factory AgendaItem.fromMap(Map m) => AgendaItem(
+        id: m['id'].toString(), kind: m['kind'].toString(), title: m['title'].toString(),
+        detail: (m['detail'] ?? '').toString(), time: m['time'].toString(), done: m['done'] == true,
+      );
+}
+
 /// Foto do estado mantido pelo serviço nativo (que continua rodando sem a tela).
 class WatchSnapshot {
   final bool paired;
@@ -19,6 +44,7 @@ class WatchSnapshot {
   final List<String> events;
   final double accel; // m/s²
   final double gyro; // rad/s
+  final List<AgendaItem> agenda; // remédios e rotina de hoje
 
   const WatchSnapshot({
     this.paired = false,
@@ -31,6 +57,7 @@ class WatchSnapshot {
     this.events = const [],
     this.accel = 0,
     this.gyro = 0,
+    this.agenda = const [],
   });
 
   factory WatchSnapshot.fromMap(Map m) => WatchSnapshot(
@@ -46,6 +73,12 @@ class WatchSnapshot {
         events: ((m['events'] as List?) ?? const []).map((e) => e.toString()).toList(),
         accel: (m['accel'] as num?)?.toDouble() ?? 0,
         gyro: (m['gyro'] as num?)?.toDouble() ?? 0,
+        agenda: ((m['agenda'] as List?) ?? const []).map((e) => AgendaItem.fromMap(e as Map)).toList(),
+      );
+
+  WatchSnapshot withAgenda(List<AgendaItem> a) => WatchSnapshot(
+        paired: paired, elderName: elderName, tracking: tracking, phase: phase, secondsLeft: secondsLeft,
+        queued: queued, lastDeliveredAt: lastDeliveredAt, events: events, accel: accel, gyro: gyro, agenda: a,
       );
 }
 
@@ -60,6 +93,13 @@ abstract class WatchPlatform {
   Future<void> sendEvent(WatchEventType type);
   /// "Estou bem" durante a contagem: só cancela a contagem pendente (RN09).
   Future<void> cancelCountdown();
+  /// "Tomei"/"Fiz": marca o item da agenda (vai pela fila offline).
+  Future<void> markDone(String id);
+  /// Desliga a vigilância em segundo plano de propósito (o serviço para).
+  Future<void> stopTracking();
+  /// Celular: o app está livre da economia de bateria? (no relógio, sempre true)
+  Future<bool> batteryOk();
+  Future<void> ignoreBattery();
 }
 
 class PairingFailed implements Exception {
@@ -108,6 +148,18 @@ class MethodChannelWatchPlatform implements WatchPlatform {
 
   @override
   Future<void> cancelCountdown() => _m.invokeMethod('cancelCountdown');
+
+  @override
+  Future<void> markDone(String id) => _m.invokeMethod('markDone', {'id': id});
+
+  @override
+  Future<void> stopTracking() => _m.invokeMethod('stopTracking');
+
+  @override
+  Future<bool> batteryOk() async => (await _m.invokeMethod<bool>('batteryOk')) ?? true;
+
+  @override
+  Future<void> ignoreBattery() => _m.invokeMethod('ignoreBattery');
 }
 
 /// Para testes e para rodar sem relógio (dados de teste, como na doc ADR-02).
@@ -118,9 +170,19 @@ class MockWatchPlatform implements WatchPlatform {
   Timer? _t;
   bool online = true;
 
+  List<AgendaItem> _agenda = [];
+  final done = <String>[];
+  bool battery = true;
+
   void _emit(WatchSnapshot s) {
-    _s = s;
-    _c.add(s);
+    _s = s.withAgenda(_agenda);
+    _c.add(_s);
+  }
+
+  /// Para testes e demonstração: define a agenda do dia.
+  void seedAgenda(List<AgendaItem> items) {
+    _agenda = items;
+    _emit(_s);
   }
 
   @override
@@ -165,6 +227,23 @@ class MockWatchPlatform implements WatchPlatform {
       }
     });
   }
+
+  @override
+  Future<void> markDone(String id) async {
+    done.add(id);
+    _agenda = _agenda.map((i) => i.id == id ? i.copyWith(done: true) : i).toList();
+    _emit(_s);
+  }
+
+  @override
+  Future<void> stopTracking() async =>
+      _emit(WatchSnapshot(paired: true, elderName: _s.elderName, tracking: false));
+
+  @override
+  Future<bool> batteryOk() async => battery;
+
+  @override
+  Future<void> ignoreBattery() async => battery = true;
 
   @override
   Future<void> cancelCountdown() async {

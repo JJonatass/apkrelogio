@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/cuida_tokens.dart';
 import '../../data/watch_platform.dart';
 import '../../state/watch_controller.dart';
+import '../shared/agenda_list.dart';
 
 /// Tela do relógio (T09). Fundo preto, alvos grandes, uma ação por vez.
 class WatchHome extends StatelessWidget {
@@ -99,6 +100,20 @@ class _Home extends StatelessWidget {
         const SizedBox(height: 6),
         _Big('Estou bem', Cuida.ok, c.imOk),
         const SizedBox(height: 6),
+        SizedBox(
+          height: 44, width: double.infinity,
+          child: OutlinedButton.icon(
+            key: const Key('abrir-agenda'),
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChangeNotifierProvider.value(value: c, child: const _AgendaPage()))),
+            icon: const Icon(Icons.medication_outlined, size: 18),
+            label: Builder(builder: (_) {
+              final n = s.agenda.where((i) => !i.done).length;
+              return Text(n > 0 ? 'Hoje ($n a fazer)' : 'Hoje', style: const TextStyle(fontSize: 14));
+            }),
+          ),
+        ),
+        const SizedBox(height: 6),
         // RN10: "recebido" não significa que alguém foi socorrer. Dizemos só o que é verdade.
         Text(
           s.queued > 0
@@ -107,7 +122,50 @@ class _Home extends StatelessWidget {
           style: const TextStyle(color: Colors.white70, fontSize: 11),
           textAlign: TextAlign.center,
         ),
+        TextButton(
+          key: const Key('desligar'),
+          onPressed: () => _confirmOff(context, c),
+          child: const Text('Desligar vigilância', style: TextStyle(color: Colors.white54, fontSize: 11)),
+        ),
       ]),
+    );
+  }
+
+  Future<void> _confirmOff(BuildContext context, WatchController c) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A1A),
+        title: const Text('Desligar?', style: TextStyle(color: Colors.white, fontSize: 16)),
+        content: const Text('O relógio para de detectar quedas e de lembrar dos remédios.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Continuar')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Desligar')),
+        ],
+      ),
+    );
+    if (ok == true) c.stopTracking();
+  }
+}
+
+/// Remédios e rotina de hoje, com "Tomei"/"Fiz" (alvo grande, tela preta).
+class _AgendaPage extends StatelessWidget {
+  const _AgendaPage();
+  @override
+  Widget build(BuildContext context) {
+    final c = context.watch<WatchController>();
+    return Scaffold(
+      backgroundColor: Cuida.watchBg,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(8),
+          child: Column(children: [
+            const Text('Hoje', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+            AgendaList(items: c.snapshot.agenda, onDone: c.markDone, dark: true),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Voltar')),
+          ]),
+        ),
+      ),
     );
   }
 }

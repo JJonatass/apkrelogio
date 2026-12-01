@@ -1,5 +1,6 @@
 // POST /functions/v1/watch-config   (endpoint NOVO, proposto para a doc v0.4)
-// Header: Authorization: Bearer <device_token>. Devolve as áreas combinadas que o relógio deve vigiar.
+// Header: Authorization: Bearer <device_token>. Devolve as áreas combinadas que o relógio deve vigiar
+// e a agenda do dia (remédios e rotina, com "done" = já feito hoje).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { cors, json } from "../_shared/cors.ts";
 import { sha256Hex } from "../_shared/hash.ts";
@@ -13,5 +14,6 @@ Deno.serve(async (req) => {
   const { data, error } = await admin.rpc("watch_geofences", { p_token_hash: await sha256Hex(token) });
   if (error) return json({ error: "falha" }, 500);
   if (data === null) return json({ error: "dispositivo não autorizado" }, 401);
-  return json({ geofences: data });
+  const { data: agenda } = await admin.rpc("watch_agenda", { p_token_hash: await sha256Hex(token) });
+  return json({ geofences: data, meds: agenda?.meds ?? [], routine: agenda?.routine ?? [] });
 });

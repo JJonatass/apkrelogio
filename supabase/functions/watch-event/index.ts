@@ -1,7 +1,7 @@
 // POST /functions/v1/watch-event   (endpoint NOVO, proposto para a doc v0.4)
 // Header: Authorization: Bearer <device_token>  (o do relógio, não é JWT de usuário)
 // Body: { id (uuid gerado no relógio), type, occurred_at (ISO), lat?, lng?, details? }
-// Reenvio com o mesmo id é seguro (RNF05). Push só na primeira gravação.
+// Reenvio com o mesmo id é seguro (RNF05). Push só na primeira gravação e só para eventos de cuidado.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { cors, json } from "../_shared/cors.ts";
 import { sha256Hex } from "../_shared/hash.ts";
@@ -35,7 +35,8 @@ Deno.serve(async (req) => {
   if (!data) return json({ error: "dispositivo não autorizado" }, 401); // relógio desvinculado/revogado
 
   // O evento já está gravado (status "recebido"). Push é best-effort e só na 1ª vez.
-  if (data.inserted) {
+  // "tomeiRemedio"/"rotinaFeita" são registros da agenda (kind "log"): não geram push.
+  if (data.inserted && data.kind !== "log") {
     try {
       const { data: members } = await admin.from("family_members").select("user_id").eq("family_id", data.family_id);
       const ids = (members ?? []).map((m: any) => m.user_id);

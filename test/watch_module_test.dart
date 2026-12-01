@@ -84,4 +84,16 @@ void main() {
     expect(find.text('Verifiquei'), findsOneWidget);
     expect(find.textContaining('socorr'), findsNothing);
   });
+
+  testWidgets('relógio: agenda de hoje abre, mostra o remédio e o Tomei marca', (t) async {
+    final (p, c) = await boot(t);
+    p.seedAgenda(const [AgendaItem(id: 'm1', kind: 'med', title: 'Losartana', detail: '50 mg', time: '00:00')]);
+    await p.pair('AB7K9M2XQ4T3'); await p.startTracking();
+    await t.pump(const Duration(milliseconds: 100));
+    await t.scrollUntilVisible(find.byKey(const Key('abrir-agenda')), 100, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.byKey(const Key('abrir-agenda'))); await t.pumpAndSettle();
+    expect(find.text('Losartana'), findsOneWidget);
+    await t.tap(find.byKey(const Key('feito-m1'))); await t.pumpAndSettle();
+    expect(p.done, ['m1']);
+  });
 }

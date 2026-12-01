@@ -21,7 +21,9 @@ run t ../migrations/20261130_modulo_queda.sql
 run t ../migrations/20261201_cadastro.sql
 run t ../migrations/20261202_telas.sql
 run t ../migrations/20261203_rotina_areas_relatorio.sql
+run t ../migrations/20261204_agenda_relogio.sql
 run t 02_modulo_queda_test.sql 2>&1
 run t 03_cadastro_test.sql 2>&1
 run t 04_telas_test.sql 2>&1
 run t 05_rotina_areas_test.sql 2>&1
+run t 06_agenda_test.sql 2>&1

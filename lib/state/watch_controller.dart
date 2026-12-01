@@ -8,6 +8,7 @@ class WatchController extends ChangeNotifier {
   WatchSnapshot snapshot = const WatchSnapshot();
   String? error;
   bool busy = false;
+  bool batteryOk = true;
   StreamSubscription<WatchSnapshot>? _sub;
 
   WatchController(this._p);
@@ -37,6 +38,19 @@ class WatchController extends ChangeNotifier {
   Future<void> lost() => _p.sendEvent(WatchEventType.perdido);
   Future<void> imOk() => _p.sendEvent(WatchEventType.estouBem);
   Future<void> cancelCountdown() => _p.cancelCountdown();
+  Future<void> markDone(String id) => _p.markDone(id);
+  Future<void> stopTracking() => _p.stopTracking();
+
+  /// Só faz sentido no celular; o relógio sempre responde "ok".
+  Future<void> refreshBattery() async {
+    batteryOk = await _p.batteryOk();
+    notifyListeners();
+  }
+
+  Future<void> allowBattery() async {
+    await _p.ignoreBattery();
+    await refreshBattery();
+  }
 
   @override
   void dispose() {
