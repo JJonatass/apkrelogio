@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'core/cuida_tokens.dart';
 import 'data/watch_platform.dart';
+import 'data/care_repository.dart';
 import 'features/solo/solo_home.dart';
+import 'main.dart' show CuidaApp;
 import 'state/watch_controller.dart';
 
 /// APK de TESTE da versão "só celular": usa os sensores REAIS (acelerômetro, giroscópio), o serviço
@@ -25,9 +27,38 @@ Future<void> main() async {
       debugShowCheckedModeBanner: false,
       title: 'CuidaTech Queda (teste)',
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: Cuida.primary, scaffoldBackgroundColor: Cuida.surface),
-      home: const DemoShell(),
+      home: const DemoTabs(),
     ),
   ));
+}
+
+/// Duas abas: a detecção de queda com sensores reais e o app completo da família com dados simulados
+/// (painel, alertas, saúde, remédios, perfil, rotina, áreas, relatório).
+class DemoTabs extends StatefulWidget {
+  const DemoTabs({super.key});
+  @override
+  State<DemoTabs> createState() => _DemoTabsState();
+}
+
+class _DemoTabsState extends State<DemoTabs> {
+  int _i = 0;
+  final _repo = MockCareRepository();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: IndexedStack(index: _i, children: [
+          const DemoShell(),
+          CuidaApp(repo: _repo, live: false),
+        ]),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _i,
+          onDestinationSelected: (v) => setState(() => _i = v),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.sensors), label: 'Queda (sensores)'),
+            NavigationDestination(icon: Icon(Icons.family_restroom), label: 'App da família'),
+          ],
+        ),
+      );
 }
 
 class DemoShell extends StatelessWidget {

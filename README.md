@@ -23,4 +23,4 @@ Kotlin, o pareamento (código de 12 caracteres) e as Edge Functions do relógio:
 
 `flutter run --flavor solo -t lib/main_solo_demo.dart`: usa os sensores e o serviço de verdade, mas sem servidor.
 Aceita qualquer código de 12 caracteres (ZZZZ ZZZZ ZZZZ = inválido) e mostra os avisos num registro na tela,
-com aceleração e giro ao vivo. Serve para sentir o detector (e calibrar limiares) antes de configurar o Supabase.
+com aceleração e giro ao vivo. Tem duas abas: "Queda (sensores)" e "App da família" (o app completo com dados simulados). Serve para sentir o detector (e calibrar limiares) antes de configurar o Supabase.
