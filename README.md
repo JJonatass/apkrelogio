@@ -18,3 +18,9 @@ Kotlin, o pareamento (código de 12 caracteres) e as Edge Functions do relógio:
 - Pareia como dispositivo do idoso: parear o celular **revoga o relógio anterior** (RF42). Um idoso, um dispositivo.
 - Usa serviço em primeiro plano + wake lock parcial: gasta mais bateria que no relógio.
 - Limiares do detector são os mesmos do relógio e NÃO foram calibrados para celular no bolso/cintura.
+
+### APK de teste do solo (`app-solo-demo.apk`)
+
+`flutter run --flavor solo -t lib/main_solo_demo.dart`: usa os sensores e o serviço de verdade, mas sem servidor.
+Aceita qualquer código de 12 caracteres (ZZZZ ZZZZ ZZZZ = inválido) e mostra os avisos num registro na tela,
+com aceleração e giro ao vivo. Serve para sentir o detector (e calibrar limiares) antes de configurar o Supabase.

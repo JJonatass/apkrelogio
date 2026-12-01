@@ -109,8 +109,18 @@ class FallDetectionService : Service(), SensorEventListener {
         }
     }
 
+    private var lastLive = 0L
+    private var liveAccel = 0f
+    private var liveGyro = 0f
+
     override fun onSensorChanged(e: SensorEvent) {
         val now = SystemClock.elapsedRealtime()
+        if (store.demo) { // valores ao vivo na tela de teste (5x por segundo)
+            val m = sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2])
+            if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) liveAccel = m
+            if (e.sensor.type == Sensor.TYPE_GYROSCOPE) liveGyro = m
+            if (now - lastLive > 200) { lastLive = now; WatchBridge.update { it.copy(accel = liveAccel, gyro = liveGyro) } }
+        }
         when (e.sensor.type) {
             Sensor.TYPE_ACCELEROMETER ->
                 detector.onAccel(sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]), now)
@@ -177,7 +187,7 @@ class FallDetectionService : Service(), SensorEventListener {
             runCatching { store.geofencesJson?.let { geofences.update(ConfigClient.parse("{\"geofences\":$it}")) } }
             while (true) {
                 val now = System.currentTimeMillis()
-                if (store.deviceToken != null && store.tracking) {
+                if (store.deviceToken != null && store.tracking && !store.demo) {
                     if (now - lastFetch > 30 * 60_000L) {
                         lastFetch = now
                         ConfigClient.fetchFences(store)?.let { list ->
@@ -216,6 +226,9 @@ class FallDetectionService : Service(), SensorEventListener {
         val loc = LocationHelper.lastKnown(this)
         enqueue(QueuedEvent(UUID.randomUUID().toString(), type, System.currentTimeMillis(), loc?.latitude, loc?.longitude))
     }
+
+    /** Só para a tela de teste: dispara a contagem como se o detector tivesse achado uma queda. */
+    fun simulateFall() = startCountdown(FallDetector.Details(0f, null, true))
 
     fun confirmOk() { okSignal?.complete(Unit) }
 

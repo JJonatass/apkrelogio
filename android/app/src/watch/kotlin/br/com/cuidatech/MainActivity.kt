@@ -70,10 +70,19 @@ class MainActivity : FlutterActivity() {
                 "current" -> { refresh(); result.success(WatchBridge.state.value.toMap()) }
                 "configure" -> {
                     store.supabaseUrl = call.argument<String>("url"); store.anonKey = call.argument<String>("anonKey")
+                    store.demo = call.argument<Boolean>("demo") == true
                     result.success(null)
                 }
                 "pair" -> {
                     val code = call.argument<String>("code").orEmpty()
+                    if (store.demo) { // demonstração: aceita qualquer código de 12 caracteres, sem servidor
+                        if (code.filter { it.isLetterOrDigit() }.length != 12 || code.filter { it.isLetterOrDigit() }.all { it == 'Z' || it == 'z' }) {
+                            result.error("pair", "Código inválido ou expirado", null)
+                        } else {
+                            store.deviceToken = "demo"; store.elderName = "Demonstração"; refresh(); result.success(null)
+                        }
+                        return@setMethodCallHandler
+                    }
                     scope.launch {
                         try {
                             val (token, name) = withContext(Dispatchers.IO) {
@@ -100,6 +109,7 @@ class MainActivity : FlutterActivity() {
                     FallDetectionService.instance?.sendManual(call.argument<String>("type").orEmpty())
                     result.success(null)
                 }
+                "simulateFall" -> { FallDetectionService.instance?.simulateFall(); result.success(null) }
                 "cancelCountdown" -> { FallDetectionService.instance?.confirmOk(); result.success(null) }
                 else -> result.notImplemented()
             }

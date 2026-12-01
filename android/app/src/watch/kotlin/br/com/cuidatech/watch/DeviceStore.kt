@@ -26,6 +26,10 @@ class DeviceStore(context: Context) {
     var elderName: String?
         get() = prefs.getString("elder", null)
         set(v) = prefs.edit().putString("elder", v).apply()
+    /** Modo demonstração: sensores reais, mas nada vai para a rede (usado pelo APK de teste do solo). */
+    var demo: Boolean
+        get() = prefs.getBoolean("demo", false)
+        set(v) = prefs.edit().putBoolean("demo", v).apply()
     var tracking: Boolean
         get() = prefs.getBoolean("tracking", false)
         set(v) = prefs.edit().putBoolean("tracking", v).apply()

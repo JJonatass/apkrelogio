@@ -15,6 +15,10 @@ class WatchSnapshot {
   final int secondsLeft;
   final int queued; // eventos aguardando rede (RF24)
   final DateTime? lastDeliveredAt;
+  // Modo demonstração (sensores reais, sem servidor):
+  final List<String> events;
+  final double accel; // m/s²
+  final double gyro; // rad/s
 
   const WatchSnapshot({
     this.paired = false,
@@ -24,6 +28,9 @@ class WatchSnapshot {
     this.secondsLeft = 0,
     this.queued = 0,
     this.lastDeliveredAt,
+    this.events = const [],
+    this.accel = 0,
+    this.gyro = 0,
   });
 
   factory WatchSnapshot.fromMap(Map m) => WatchSnapshot(
@@ -36,6 +43,9 @@ class WatchSnapshot {
         lastDeliveredAt: m['lastDeliveredAt'] == null
             ? null
             : DateTime.fromMillisecondsSinceEpoch((m['lastDeliveredAt'] as num).toInt()),
+        events: ((m['events'] as List?) ?? const []).map((e) => e.toString()).toList(),
+        accel: (m['accel'] as num?)?.toDouble() ?? 0,
+        gyro: (m['gyro'] as num?)?.toDouble() ?? 0,
       );
 }
 
@@ -75,6 +85,11 @@ class MethodChannelWatchPlatform implements WatchPlatform {
   @override
   Future<void> configure({required String supabaseUrl, required String anonKey}) =>
       _m.invokeMethod('configure', {'url': supabaseUrl, 'anonKey': anonKey});
+
+  /// APK de teste: sensores reais, mas pareamento e envio ficam só no aparelho.
+  Future<void> configureDemo() => _m.invokeMethod('configure', {'url': '', 'anonKey': '', 'demo': true});
+
+  Future<void> simulateFall() => _m.invokeMethod('simulateFall');
 
   @override
   Future<void> pair(String code) async {

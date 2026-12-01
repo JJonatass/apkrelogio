@@ -151,7 +151,7 @@ jobs:
             --dart-define="SUPABASE_URL=$SUPABASE_URL" \
             --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
 
-      - name: APK demonstração só celular (dados simulados)
+      - name: APK de teste só celular (sensores reais, sem servidor)
         if: ${{ !cancelled() }}
         run: |
           flutter build apk --debug --flavor solo -t lib/main_solo_demo.dart
