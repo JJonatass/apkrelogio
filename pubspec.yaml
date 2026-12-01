@@ -1,0 +1,27 @@
+name: cuidatech
+description: CuidaTech — módulo de detecção de queda (celular da família + relógio Wear OS).
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.2
+  supabase_flutter: ^2.5.6
+  firebase_core: ^3.6.0
+  firebase_messaging: ^15.1.3
+  geolocator: ^13.0.1
+  url_launcher: ^6.3.0
+  pdf: ^3.11.0
+  printing: ^5.13.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
