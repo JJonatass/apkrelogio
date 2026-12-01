@@ -151,6 +151,12 @@ jobs:
             --dart-define="SUPABASE_URL=$SUPABASE_URL" \
             --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
 
+      - name: APK demonstração só celular (dados simulados)
+        if: ${{ !cancelled() }}
+        run: |
+          flutter build apk --debug --flavor solo -t lib/main_solo_demo.dart
+          cp build/app/outputs/flutter-apk/app-solo-debug.apk build/app/outputs/flutter-apk/app-solo-demo.apk
+
       - name: APK só celular (detecção no próprio celular)
         if: ${{ !cancelled() }}
         run: |
@@ -206,6 +212,7 @@ jobs:
             build/app/outputs/flutter-apk/app-phone-debug.apk
             build/app/outputs/flutter-apk/app-watch-debug.apk
             build/app/outputs/flutter-apk/app-solo-debug.apk
+            build/app/outputs/flutter-apk/app-solo-demo.apk
             build/app/outputs/flutter-apk/app-phone-release.apk
             build/app/outputs/flutter-apk/app-watch-release.apk
             build/app/outputs/flutter-apk/app-solo-release.apk
