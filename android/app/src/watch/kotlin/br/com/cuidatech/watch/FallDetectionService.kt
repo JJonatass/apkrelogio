@@ -14,6 +14,8 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -54,6 +56,7 @@ class FallDetectionService : Service(), SensorEventListener {
     private var fenceJob: Job? = null
     private var countdown: Job? = null
     private var drain: Job? = null
+    private var wake: PowerManager.WakeLock? = null
     @Volatile private var okSignal: CompletableDeferred<Unit>? = null
 
     override fun onCreate() {
@@ -66,6 +69,11 @@ class FallDetectionService : Service(), SensorEventListener {
         createChannels()
         startForegroundCompat()
         sm = getSystemService(SensorManager::class.java)
+        // Celular com a tela apagada: sem isto o sistema pode parar de entregar o acelerômetro.
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+            wake = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cuidatech:queda").also { it.acquire() }
+        }
         registerSensors()
         publish()
         kick()
@@ -80,6 +88,7 @@ class FallDetectionService : Service(), SensorEventListener {
 
     override fun onDestroy() {
         sm.unregisterListener(this)
+        wake?.let { if (it.isHeld) it.release() }
         scope.cancel()
         if (instance === this) instance = null
         super.onDestroy()

@@ -33,14 +33,21 @@ class MainActivity : FlutterActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         store = DeviceStore(this)
         requestPermissions()
-        if (store.tracking && ContextCompat.checkSelfPermission(this, Manifest.permission.BODY_SENSORS) == PackageManager.PERMISSION_GRANTED) {
+        if (store.tracking && canRunService()) {
             FallDetectionService.start(this)
         }
     }
 
+    private val isWatch get() = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
+
+    /** Relógio: sensores corporais. Celular (flavor solo): localização (tipo do serviço em primeiro plano). */
+    private fun canRunService() = ContextCompat.checkSelfPermission(
+        this, if (isWatch) Manifest.permission.BODY_SENSORS else Manifest.permission.ACCESS_FINE_LOCATION,
+    ) == PackageManager.PERMISSION_GRANTED
+
     private fun requestPermissions() {
         val wanted = buildList {
-            add(Manifest.permission.BODY_SENSORS)
+            if (isWatch) add(Manifest.permission.BODY_SENSORS)
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
@@ -49,7 +56,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, perms, results)
-        if (store.tracking && ContextCompat.checkSelfPermission(this, Manifest.permission.BODY_SENSORS) == PackageManager.PERMISSION_GRANTED) {
+        if (store.tracking && canRunService()) {
             FallDetectionService.start(this)
         }
     }
@@ -82,7 +89,7 @@ class MainActivity : FlutterActivity() {
                 "startTracking" -> {
                     store.tracking = true
                     // Android 14: o serviço só sobe com a permissão de sensores já concedida.
-                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.BODY_SENSORS) == PackageManager.PERMISSION_GRANTED) {
+                    if (canRunService()) {
                         FallDetectionService.start(this)
                     } else {
                         requestPermissions()

@@ -29,12 +29,23 @@ android {
             dimension = "device"
             resValue("string", "app_name", "CuidaTech")
         }
+        // Segunda versão: o próprio celular do idoso detecta a queda (sem relógio).
+        create("solo") {
+            dimension = "device"
+            applicationIdSuffix = ".solo"
+            resValue("string", "app_name", "CuidaTech Queda")
+        }
         create("watch") {
             dimension = "device"
             minSdk = 30 // Wear OS 3+
             applicationIdSuffix = ".watch"
             resValue("string", "app_name", "CuidaTech Relógio")
         }
+    }
+
+    // O "solo" reaproveita o serviço de detecção do relógio (src/watch/kotlin), sem o manifest do relógio.
+    sourceSets {
+        getByName("solo") { java.srcDir("src/watch/kotlin") }
     }
 
     // Assinatura de release: só usada se as variáveis de ambiente existirem (o workflow as cria a partir dos secrets).
@@ -59,11 +70,13 @@ android {
 flutter { source = "../.." }
 
 dependencies {
-    "watchImplementation"("androidx.health:health-services-client:1.0.0")
-    "watchImplementation"("androidx.security:security-crypto:1.1.0-alpha06")
-    "watchImplementation"("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-    "watchImplementation"("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.8.1")
-    "watchImplementation"("androidx.core:core-ktx:1.13.1")
+    for (f in listOf("watch", "solo")) {
+        add("${f}Implementation", "androidx.health:health-services-client:1.0.0")
+        add("${f}Implementation", "androidx.security:security-crypto:1.1.0-alpha06")
+        add("${f}Implementation", "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+        add("${f}Implementation", "org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.8.1")
+        add("${f}Implementation", "androidx.core:core-ktx:1.13.1")
+    }
     "testWatchImplementation"("junit:junit:4.13.2")
     "testWatchImplementation"("org.json:json:20231013")
 }

@@ -151,6 +151,15 @@ jobs:
             --dart-define="SUPABASE_URL=$SUPABASE_URL" \
             --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
 
+      - name: APK só celular (detecção no próprio celular)
+        if: ${{ !cancelled() }}
+        run: |
+          flutter build apk --debug \
+            --flavor solo \
+            -t lib/main_solo.dart \
+            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+            --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+
       - name: Chave de assinatura
         if: env.HAS_KEY == 'true'
         env:
@@ -169,7 +178,7 @@ jobs:
       - name: APKs de release assinados
         if: env.HAS_KEY == 'true'
         run: |
-          for f in "phone lib/main.dart" "watch lib/main_watch.dart"; do
+          for f in "phone lib/main.dart" "watch lib/main_watch.dart" "solo lib/main_solo.dart"; do
             set -- $f
 
             flutter build apk --release \
@@ -196,7 +205,9 @@ jobs:
           path: |
             build/app/outputs/flutter-apk/app-phone-debug.apk
             build/app/outputs/flutter-apk/app-watch-debug.apk
+            build/app/outputs/flutter-apk/app-solo-debug.apk
             build/app/outputs/flutter-apk/app-phone-release.apk
             build/app/outputs/flutter-apk/app-watch-release.apk
+            build/app/outputs/flutter-apk/app-solo-release.apk
           if-no-files-found: warn
           retention-days: 30
